@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Street View Face Blur</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    max-width: 960px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+  }
+  h1 { margin-bottom: 0.25rem; }
+  .subtitle { color: #888; margin-top: 0; }
+  .panel {
+    border: 1px dashed #999;
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    margin: 1.5rem 0;
+  }
+  button {
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    border: none;
+    background: #4f46e5;
+    color: white;
+    cursor: pointer;
+  }
+  button:hover { background: #4338ca; }
+  button:disabled { background: #999; cursor: default; }
+  #status { min-height: 1.2em; color: #888; margin-bottom: 1rem; }
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .compare figure { margin: 0; }
+  .compare img {
+    width: 100%;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+    display: block;
+  }
+  .compare figcaption {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #888;
+    margin-top: 4px;
+  }
+  @media (max-width: 640px) {
+    .compare { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <h1>Street View Face Blur</h1>
+  <p class="subtitle">Upload a photo to automatically detect and blur faces, Street View-style.</p>
+
+  <div class="panel">
+    <input type="file" id="fileInput" accept="image/*" />
+    <button id="blurBtn">Blur faces</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div class="compare">
+    <figure>
+      <img id="originalImg" style="display:none" />
+      <figcaption>Original</figcaption>
+    </figure>
+    <figure>
+      <img id="blurredImg" style="display:none" />
+      <figcaption>Blurred</figcaption>
+    </figure>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const blurBtn = document.getElementById('blurBtn');
+    const statusEl = document.getElementById('status');
+    const originalImg = document.getElementById('originalImg');
+    const blurredImg = document.getElementById('blurredImg');
+
+    fileInput.addEventListener('change', () => {
+      if (!fileInput.files.length) return;
+      originalImg.src = URL.createObjectURL(fileInput.files[0]);
+      originalImg.style.display = 'block';
+      blurredImg.style.display = 'none';
+      statusEl.textContent = '';
+    });
+
+    blurBtn.addEventListener('click', async () => {
+      if (!fileInput.files.length) {
+        statusEl.textContent = 'Choose an image file first.';
+        return;
+      }
+      blurBtn.disabled = true;
+      statusEl.textContent = 'Detecting and blurring faces...';
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+
+      try {
+        const res = await fetch('/api/blur', { method: 'POST', body: formData });
+        if (!res.ok) {
+          statusEl.textContent = 'Request failed.';
+          return;
+        }
+        const faceCount = res.headers.get('X-Faces-Found') ?? '0';
+        const blob = await res.blob();
+        blurredImg.src = URL.createObjectURL(blob);
+        blurredImg.style.display = 'block';
+        statusEl.textContent = `Found and blurred ${faceCount} face(s).`;
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + err.message;
+      } finally {
+        blurBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
